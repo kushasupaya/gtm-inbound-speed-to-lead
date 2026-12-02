@@ -15,3 +15,8 @@
 ## 2026-12-02
 - **Form: Next.js app in `web/` with shadcn/ui; POST goes through a server route (`web/app/api/demo/route.ts`).** Why: keeps `X-Webhook-Secret` out of the browser (guide requirement); `submitted_at` is stamped server-side so the speed-to-lead clock is trustworthy; route validates again, retries 5xx/429/timeouts 3x, and has a honeypot field. Not chosen: Tally (no secret header, weaker portfolio piece).
 - **Secrets in `web/.env.local` (`N8N_INTAKE_URL`, `N8N_WEBHOOK_SECRET`), separate from root `.env`.** Why: Next loads env from its own dir; `.env.example` is committed, real files ignored.
+
+## 2026-12-02 (later)
+- **Light theme is the default, dark kept as a toggle (next-themes, class strategy).** Why: user found the first dark theme too dark, then asked to see light. Not chosen: dark-only (user disliked), system-preference only (less control for a demo).
+- **Fixed the nested-repo problem by moving `web/.git` to `~/web-dotgit-backup` and re-adding `web/` as normal files.** Why: create-next-app git-inits; the parent saw only a gitlink so GitHub lacked the files. Not chosen: deleting/re-pushing on GitHub (same problem returns); a real submodule (unneeded complexity).
+- **Project name: undecided.** Suggested repo/Vercel name `speed-to-lead`; optional demo brand like "Relay".

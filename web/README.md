@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Demo request form
 
-## Getting Started
+Single-page Next.js form (Next 16, React 19, Tailwind 4, shadcn/ui) that feeds the speed-to-lead pipeline. Light theme by default with a dark toggle.
 
-First, run the development server:
+## How it works
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Browser ──POST /api/demo──▶ Next.js route ──POST + X-Webhook-Secret──▶ n8n intake webhook
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- The browser only talks to `/api/demo`. The route in `app/api/demo/route.ts` holds the webhook secret, so it never reaches the client.
+- Email is validated on the client and again on the server (`lib/demo-schema.ts`). Invalid input gets a 422 with per-field errors.
+- `submitted_at` is stamped on the server: it starts the speed-to-lead clock.
+- Calls to n8n retry up to 3 times with backoff on timeouts, 5xx and 429. 4xx responses are not retried.
+- A hidden honeypot field (`company_fax`) silently drops bot submissions.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Payload sent to n8n:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```json
+{
+  "email": "ada@acme.com",
+  "first_name": "Ada",
+  "last_name": "Lovelace",
+  "website": "acme.com",
+  "message": "What do you want to see?",
+  "submitted_at": "2026-12-02T17:41:18.628Z"
+}
+```
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+```
+cd web
+npm install
+cp .env.example .env.local   # then edit the values
+npm run dev                  # http://localhost:3000
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Meaning |
+|---|---|
+| `N8N_INTAKE_URL` | n8n webhook URL. Use `/webhook-test/<path>` while the editor is listening, `/webhook/<path>` once the workflow is active. A webhook.site URL works for a first test. |
+| `N8N_WEBHOOK_SECRET` | Sent as the `X-Webhook-Secret` header. Must match the n8n Header Auth credential. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Both are server-only (no `NEXT_PUBLIC_` prefix). `.env.local` is gitignored; `.env.example` is committed.
 
-## Deploy on Vercel
+## Structure
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Path | Purpose |
+|---|---|
+| `app/page.tsx` | Landing layout: pitch on the left, form card on the right |
+| `app/api/demo/route.ts` | Server route: validate, stamp, forward to n8n |
+| `components/demo-form.tsx` | Form, inline errors, thank-you state |
+| `components/theme-toggle.tsx` | Light/dark switch |
+| `components/ui/` | shadcn components |
+| `lib/demo-schema.ts` | Validation shared by client and server |
+| `app/globals.css` | Theme tokens (see the `Brand` block at the bottom) |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+`npm run dev`, `npm run build`, `npm start`, `npm run lint`.
+
+## Deploy
+
+Deploy to Vercel with root directory `web/` and set `N8N_INTAKE_URL` (the public ngrok or hosted n8n URL) and `N8N_WEBHOOK_SECRET` in the project's environment variables.
+
+Note: this Next.js version has breaking changes from older releases. See `AGENTS.md` and `node_modules/next/dist/docs/` before changing framework-level code.

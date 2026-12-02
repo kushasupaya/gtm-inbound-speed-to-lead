@@ -1,18 +1,20 @@
 Last updated: 2026-12-02
 
 ## Where we are
-n8n 3.4.1 runs locally in Docker (http://localhost:5678). ngrok static domain `https://citation-foster-trustful.ngrok-free.dev` forwards to it with a deny-all-but-`/webhook*` policy (`policy.yaml`, gitignored; working). `WEBHOOK_URL` is set. Attio key verified (200). Attio schema (Step 1) is created via `scripts/attio-setup.ts` and slugs are in CLAUDE.md. Not a git repo, no GitHub remote. Step 2 form is built in `web/` (Next.js 16 + shadcn, tested against a mock receiver; not yet pointed at n8n/webhook.site, not deployed). Workflow A, Clay, router, Workflow B, fallback not built.
+n8n 3.4.1 runs locally in Docker (http://localhost:5678); ngrok static domain `https://citation-foster-trustful.ngrok-free.dev` forwards only `/webhook*`. Attio schema (Step 1) is done and the two saved views exist. The Step 2 form is built in `web/` (Next.js 16 + shadcn, light default + dark toggle) and pushed to GitHub (`kushasupaya/gtm-inbound-speed-to-lead`); tested only against a mock receiver. Root and `web/` READMEs exist. Workflow A, Clay, router, Workflow B, fallback not built.
 
 ## What we did
-- Confirmed the ngrok deny policy works (user fixed the yaml syntax).
-- Verified the Attio key; wrote and ran the idempotent `scripts/attio-setup.ts` (11 attributes + select options); documented slugs.
-- Restarted n8n via `docker compose restart`.
+- Built the form and its server route (validation, server-side `submitted_at`, secret header, retries, honeypot); verified with a mock receiver.
+- Restyled: lighter dark theme, then a light default theme with toggle.
+- Fixed `web/` missing on GitHub (nested `.git` removed; backup at `~/web-dotgit-backup`, safe to delete).
+- Wrote READMEs; added fake `ATTIO_API_KEY` to `.env.example`.
 
 ## What's next
-1. In Attio UI, make two saved views: "Inbound — today" (`lead_source` = Demo form) and "Stuck enriching" (`lead_status` = Enriching). Glance at the new fields to confirm they appear.
-2. Create the n8n owner account at http://localhost:5678 (if not done).
-3. Step 2 remainder: copy `web/.env.example` to `web/.env.local`, set `N8N_INTAKE_URL` (webhook.site first) and `N8N_WEBHOOK_SECRET`; `cd web && npm run dev`; submit once and check the JSON. Deploy to Vercel later.
-4. Step 3: Workflow A in n8n (webhook, normalize, junk check, Attio assert company/person, IF junk, send to Clay); test with webhook.site first; export JSON to `workflows/`.
-5. Steps 4-8: Clay table, router + tests, Workflow B + fallback, load test, README/Loom.
+1. Look at the UI in a browser (`cd web && npm run dev`); tweak colors in the `Brand` block of `web/app/globals.css` if needed.
+2. `cp web/.env.example web/.env.local`, set `N8N_INTAKE_URL` (webhook.site first) and `N8N_WEBHOOK_SECRET`; submit once and check the JSON.
+3. Confirm the n8n owner account exists.
+4. Step 3: Workflow A in n8n (webhook with Header Auth, normalize, junk check, Attio assert company/person, IF junk, send to Clay); test with webhook.site; export JSON to `workflows/`.
+5. Deploy `web/` to Vercel (root dir `web/`, set both env vars) once Workflow A is live.
+6. Steps 4-8: Clay table, router + tests, Workflow B + fallback, load test, README/Loom.
 
-Open items: git/GitHub repo not set up; Docker has ~21 GB reclaimable images if the disk fills again; fill CLAUDE.md TODOs (Clay payload, routing rules) as built.
+Open items: pick project/brand name (suggested `speed-to-lead`); fill CLAUDE.md TODOs (Clay payload, routing rules) as built; Docker has ~21 GB reclaimable images if disk fills.

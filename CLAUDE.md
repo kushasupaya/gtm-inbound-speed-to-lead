@@ -12,6 +12,9 @@ Goal: a demo request is enriched (Clay), scored, routed and logged in Attio in u
 - Scripts are TypeScript run directly by Node 22 (no tsx, no build): `node --env-file=.env scripts/<name>.ts`. No enums/namespaces.
 - PDF text extraction: no poppler installed; use a pypdf venv in the scratchpad.
 
+- `web/` is a Next.js 16 + shadcn form (own README). Run `cd web && npm run dev`; env in `web/.env.local` (`N8N_INTAKE_URL`, `N8N_WEBHOOK_SECRET`, server-only). Next 16 has breaking changes: read `web/node_modules/next/dist/docs/` before framework-level changes; no `export const runtime` in routes (cacheComponents).
+- Never run `git init` in a subfolder (create-next-app does this: delete the nested `.git` or the parent tracks only a gitlink).
+
 ## Local setup
 - `docker compose up -d` -> n8n at http://localhost:5678 (data in volume `n8n_data`).
 - Clay needs a public URL: run `ngrok http --url=https://citation-foster-trustful.ngrok-free.dev 5678` (n8n port is 5678, not 80). `WEBHOOK_URL` in `.env` is already set to that domain.
