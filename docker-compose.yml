@@ -10,6 +10,11 @@ services:
       - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
       - N8N_SECURE_COOKIE=false   # local http only; remove behind HTTPS
       - N8N_RUNNERS_ENABLED=true
+      # Workflows read secrets through $env (Community Edition has no $vars)
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      - ATTIO_API_KEY=${ATTIO_API_KEY}
+      - CLAY_WEBHOOK_URL=${CLAY_WEBHOOK_URL:-}
     volumes:
       - n8n_data:/home/node/.n8n
 

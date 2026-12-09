@@ -1,0 +1,108 @@
+{
+  "id": "wfAIntake0000001",
+  "name": "A - Intake",
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "nodes": [
+    {
+      "id": "a1", "name": "Webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 0],
+      "webhookId": "demo-intake",
+      "parameters": { "httpMethod": "POST", "path": "demo-intake", "authentication": "headerAuth", "responseMode": "onReceived", "options": {} },
+      "credentials": { "httpHeaderAuth": { "id": "credIntakeSecret", "name": "Intake webhook secret" } }
+    },
+    {
+      "id": "a2", "name": "Normalize", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [220, 0],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const b = $json.body ?? {};\nconst text = (v) => (typeof v === 'string' ? v.trim() : '');\nconst host = (v) => v.toLowerCase().replace(/^[a-z]+:\\/\\//, '').split(/[\\/?#:]/)[0].replace(/^www\\./, '');\n\nconst email = text(b.email).toLowerCase();\nif (!/^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$/.test(email)) throw new Error('Invalid email');\nconst emailDomain = email.split('@')[1];\nconst website = host(text(b.website));\n\nreturn { json: {\n  lead_id: require('crypto').randomUUID(),\n  email,\n  email_domain: emailDomain,\n  domain: website.includes('.') ? website : emailDomain,\n  first_name: text(b.first_name),\n  last_name: text(b.last_name),\n  message: text(b.message),\n  submitted_at: text(b.submitted_at) || new Date().toISOString(),\n  lead_source: b.lead_source === 'Load test' ? 'Load test' : 'Demo form',\n} };"
+      }
+    },
+    {
+      "id": "a3", "name": "Junk check", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [440, 0],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const FREE = ['gmail.com','googlemail.com','yahoo.com','yahoo.co.uk','ymail.com','outlook.com','hotmail.com','live.com','msn.com','icloud.com','me.com','mac.com','aol.com','proton.me','protonmail.com','gmx.com','gmx.de','mail.com','zoho.com','yandex.com','qq.com','163.com'];\nconst DISPOSABLE = ['mailinator.com','guerrillamail.com','10minutemail.com','tempmail.com','temp-mail.org','yopmail.com','trashmail.com','sharklasers.com','getnada.com','dispostable.com','maildrop.cc','throwawaymail.com','fakeinbox.com'];\n// Add competitor domains here\nconst COMPETITORS = [];\n\nconst d = $json.email_domain;\nconst junk_reason = FREE.includes(d) ? 'free-mail domain'\n  : DISPOSABLE.includes(d) ? 'disposable domain'\n  : COMPETITORS.includes(d) || COMPETITORS.includes($json.domain) ? 'competitor domain'\n  : '';\n\nreturn { json: {\n  ...$json,\n  is_junk: junk_reason !== '',\n  junk_reason,\n  skip_company: FREE.includes(d) || DISPOSABLE.includes(d),\n} };"
+      }
+    },
+    {
+      "id": "a4", "name": "Skip company?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [660, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "version": 2, "caseSensitive": true, "typeValidation": "strict", "leftValue": "" },
+          "combinator": "and",
+          "conditions": [ { "id": "c1", "leftValue": "={{ $json.skip_company }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } } ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a5", "name": "Assert company", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [880, 120],
+      "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "PUT",
+        "url": "https://api.attio.com/v2/objects/companies/records?matching_attribute=domains",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [ { "name": "Authorization", "value": "=Bearer {{ $env.ATTIO_API_KEY }}" } ] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ data: { values: { domains: [$json.domain] } } }) }}",
+        "options": { "timeout": 10000 }
+      }
+    },
+    {
+      "id": "a6", "name": "Build person", "type": "n8n-nodes-base.code", "typeVersion": 2, "position": [1100, 0],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const lead = $('Junk check').item.json;\n// Empty when the company step was skipped or failed: the person is still saved\nconst companyId = $json.data?.id?.record_id;\n\nconst values = {\n  email_addresses: [lead.email],\n  name: [{ first_name: lead.first_name, last_name: lead.last_name, full_name: `${lead.first_name} ${lead.last_name}`.trim() }],\n  lead_id: lead.lead_id,\n  submitted_at: lead.submitted_at,\n  lead_source: lead.lead_source,\n  lead_status: lead.is_junk ? 'Disqualified' : 'Enriching',\n};\nif (lead.message) values.demo_message = lead.message;\nif (lead.is_junk) values.route_reason = lead.junk_reason;\nif (companyId) values.company = [{ target_object: 'companies', target_record_id: companyId }];\n\nreturn { json: { body: { data: { values } } } };"
+      }
+    },
+    {
+      "id": "a7", "name": "Assert person", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1320, 0],
+      "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "PUT",
+        "url": "https://api.attio.com/v2/objects/people/records?matching_attribute=email_addresses",
+        "sendHeaders": true,
+        "headerParameters": { "parameters": [ { "name": "Authorization", "value": "=Bearer {{ $env.ATTIO_API_KEY }}" } ] },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": { "timeout": 10000 }
+      }
+    },
+    {
+      "id": "a8", "name": "Junk?", "type": "n8n-nodes-base.if", "typeVersion": 2, "position": [1540, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "version": 2, "caseSensitive": true, "typeValidation": "strict", "leftValue": "" },
+          "combinator": "and",
+          "conditions": [ { "id": "c2", "leftValue": "={{ $('Junk check').item.json.is_junk }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } } ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "a9", "name": "Send to Clay", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [1760, 120],
+      "retryOnFail": true, "maxTries": 3, "waitBetweenTries": 2000,
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CLAY_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ (({ lead_id, email, first_name, last_name, domain }) => JSON.stringify({ lead_id, email, first_name, last_name, domain }))($('Junk check').item.json) }}",
+        "options": { "timeout": 10000 }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Normalize", "type": "main", "index": 0 }]] },
+    "Normalize": { "main": [[{ "node": "Junk check", "type": "main", "index": 0 }]] },
+    "Junk check": { "main": [[{ "node": "Skip company?", "type": "main", "index": 0 }]] },
+    "Skip company?": { "main": [[{ "node": "Build person", "type": "main", "index": 0 }], [{ "node": "Assert company", "type": "main", "index": 0 }]] },
+    "Assert company": { "main": [[{ "node": "Build person", "type": "main", "index": 0 }]] },
+    "Build person": { "main": [[{ "node": "Assert person", "type": "main", "index": 0 }]] },
+    "Assert person": { "main": [[{ "node": "Junk?", "type": "main", "index": 0 }]] },
+    "Junk?": { "main": [[], [{ "node": "Send to Clay", "type": "main", "index": 0 }]] }
+  }
+}

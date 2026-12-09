@@ -19,4 +19,13 @@
 ## 2026-12-02 (later)
 - **Light theme is the default, dark kept as a toggle (next-themes, class strategy).** Why: user found the first dark theme too dark, then asked to see light. Not chosen: dark-only (user disliked), system-preference only (less control for a demo).
 - **Fixed the nested-repo problem by moving `web/.git` to `~/web-dotgit-backup` and re-adding `web/` as normal files.** Why: create-next-app git-inits; the parent saw only a gitlink so GitHub lacked the files. Not chosen: deleting/re-pushing on GitHub (same problem returns); a real submodule (unneeded complexity).
-- **Project name: undecided.** Suggested repo/Vercel name `speed-to-lead`; optional demo brand like "Relay".
+- **Project name: undecided.** (Repo name superseded, see 2026-12-08.) Suggested repo/Vercel name `speed-to-lead`; optional demo brand like "Relay".
+
+## 2026-12-08
+- **Repo name: `gtm-inbound-speed-to-lead` (set by the user).** Not chosen: the suggested `speed-to-lead`.
+- **Workflow A is written as JSON and imported with the n8n CLI.** Why: reviewable in Git, no hand-clicking. Not chosen: building it in the editor.
+- **Pass secrets to n8n as env vars and allow `$env` in nodes; webhook secret is an n8n Header Auth credential.** Why: Community Edition has no `$vars`. Trade-off: any workflow editor can read those env vars.
+- **Company write failure does not block the person write; person is linked to its company.** Why: the lead must always be saved. Not chosen: failing the run (lead lost, since the form already got 200).
+- **Disposable-domain leads skip the company write, like free-mail.** Why: avoids junk companies. Competitor leads still create one.
+- **Junk leads get `route_reason`.** Why: shows why they were disqualified.
+
